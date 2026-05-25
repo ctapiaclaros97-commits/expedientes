@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Expedientes</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #F4F2ED; --surface: #FFFFFF; --border: #D8D4CC;
+    --text: #1A1916; --muted: #7A7670;
+    --green: #2D6A4F; --green-bg: #D8F3DC;
+    --amber: #92400E; --amber-bg: #FEF3C7;
+    --red: #991B1B; --red-bg: #FEE2E2;
+    --radius: 10px;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+  }
+  body { font-family: var(--sans); background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  header {
+    background: var(--text); color: var(--bg);
+    padding: 16px 20px 14px;
+    display: flex; align-items: baseline; justify-content: space-between;
+  }
+  header h1 { font-family: var(--mono); font-size: 15px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }
+  header .cnt { font-family: var(--mono); font-size: 12px; opacity: 0.6; }
+
+  .main { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  .card-label {
+    font-family: var(--mono); font-size: 10px; font-weight: 600;
+    letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted);
+    padding: 10px 14px 8px; border-bottom: 1px solid var(--border);
+  }
+
+  .num-wrap { padding: 14px; }
+  .num-input {
+    width: 100%; border: 1.5px solid var(--border); border-radius: 8px;
+    padding: 14px 12px; font-family: var(--mono); font-size: 26px; font-weight: 600;
+    color: var(--text); background: var(--bg); outline: none;
+    letter-spacing: 0.04em; text-align: center;
+    transition: border-color 0.15s;
+  }
+  .num-input:focus { border-color: var(--text); background: var(--surface); }
+  .num-input::placeholder { font-size: 16px; color: var(--muted); font-weight: 400; letter-spacing: 0; }
+
+  .priority-row { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .p-btn {
+    border: none; border-right: 1px solid var(--border);
+    background: var(--surface); padding: 14px 4px;
+    font-family: var(--mono); font-size: 11px; font-weight: 600;
+    letter-spacing: 0.03em; text-transform: uppercase; color: var(--muted);
+    cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 5px;
+    transition: background 0.12s, color 0.12s;
+  }
+  .p-btn:last-child { border-right: none; }
+  .p-icon { font-size: 20px; }
+  .p-btn.sel-normal { background: var(--green-bg); color: var(--green); }
+  .p-btn.sel-urgente { background: var(--amber-bg); color: var(--amber); }
+  .p-btn.sel-muy { background: var(--red-bg); color: var(--red); }
+
+  .save-btn {
+    width: 100%; padding: 15px; background: var(--text); color: var(--bg);
+    border: none; border-radius: var(--radius);
+    font-family: var(--mono); font-size: 13px; font-weight: 600;
+    letter-spacing: 0.08em; text-transform: uppercase;
+    cursor: pointer; transition: opacity 0.15s, transform 0.1s;
+  }
+  .save-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+  .save-btn:not(:disabled):active { transform: scale(0.98); }
+
+  .toast {
+    position: fixed; top: 16px; left: 16px; right: 16px;
+    border-radius: var(--radius); padding: 12px 16px;
+    font-family: var(--mono); font-size: 13px; font-weight: 600;
+    z-index: 100; transform: translateY(-80px); transition: transform 0.25s ease; pointer-events: none;
+  }
+  .toast.show { transform: translateY(0); }
+  .toast.success { background: var(--green-bg); color: var(--green); border: 1px solid #95D5A8; }
+  .toast.error { background: var(--red-bg); color: var(--red); border: 1px solid #FCA5A5; }
+
+  .recent-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 14px; border-bottom: 1px solid var(--border); gap: 10px;
+  }
+  .recent-item:last-child { border-bottom: none; }
+  .recent-num { font-family: var(--mono); font-size: 15px; font-weight: 600; }
+  .recent-meta { font-family: var(--mono); font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .badge {
+    font-family: var(--mono); font-size: 9px; font-weight: 600;
+    letter-spacing: 0.06em; text-transform: uppercase;
+    padding: 3px 8px; border-radius: 4px; white-space: nowrap; flex-shrink: 0;
+  }
+  .badge-normal { background: var(--green-bg); color: var(--green); }
+  .badge-urgente { background: var(--amber-bg); color: var(--amber); }
+  .badge-muy { background: var(--red-bg); color: var(--red); }
+  .empty { padding: 20px 14px; font-family: var(--mono); font-size: 12px; color: var(--muted); text-align: center; }
+</style>
+</head>
+<body>
+
+<div class="toast" id="toast"></div>
+
+<header>
+  <h1>📁 Expedientes</h1>
+  <span class="cnt" id="cnt">0 cargados hoy</span>
+</header>
+
+<div class="main">
+
+  <div class="card">
+    <div class="card-label">Número de expediente</div>
+    <div class="num-wrap">
+      <input type="text" class="num-input" id="numInput"
+        placeholder="Ej: 12794/4"
+        inputmode="text"
+        autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+        oninput="checkReady()">
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-label">Prioridad</div>
+    <div class="priority-row">
+      <button class="p-btn" id="btn-normal" onclick="setPriority('normal')">
+        <span class="p-icon">🟢</span>Normal
+      </button>
+      <button class="p-btn" id="btn-urgente" onclick="setPriority('urgente')">
+        <span class="p-icon">🟡</span>Urgente
+      </button>
+      <button class="p-btn" id="btn-muy" onclick="setPriority('muy urgente')">
+        <span class="p-icon">🔴</span>Muy urgente
+      </button>
+    </div>
+  </div>
+
+  <button class="save-btn" id="saveBtn" disabled onclick="guardar()">
+    Guardar expediente →
+  </button>
+
+  <div class="card">
+    <div class="card-label">Últimos cargados</div>
+    <div id="recentList"><div class="empty">Todavía no cargaste expedientes</div></div>
+  </div>
+
+</div>
+
+<script>
+  const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyi0IpK-sw_wV_SOsyIEGK1LqxRVNTb0_SoHyfGDpI_UTIhOih_bmiKt-G9AHPgZbw/exec';
+  let prioridad = '';
+  let todayCount = 0;
+  let recentItems = [];
+
+  function setPriority(p) {
+    prioridad = p;
+    ['normal','urgente','muy'].forEach(k => document.getElementById('btn-' + k).className = 'p-btn');
+    const map = { normal: 'normal', urgente: 'urgente', 'muy urgente': 'muy' };
+    const k = map[p];
+    document.getElementById('btn-' + k).classList.add('sel-' + k);
+    checkReady();
+  }
+
+  function checkReady() {
+    const num = document.getElementById('numInput').value.trim();
+    document.getElementById('saveBtn').disabled = !(num && prioridad);
+  }
+
+  async function guardar() {
+    const num = document.getElementById('numInput').value.trim();
+    if (!num || !prioridad) return;
+
+    const btn = document.getElementById('saveBtn');
+    btn.disabled = true;
+    btn.textContent = 'Guardando...';
+
+    const ahora = new Date();
+    const fecha = ahora.toLocaleDateString('es-AR');
+    const hora = ahora.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+
+    try {
+      await fetch(APPS_SCRIPT_URL, {
+        method: 'POST', mode: 'no-cors',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ numero: num, prioridad, fecha, hora })
+      });
+
+      todayCount++;
+      document.getElementById('cnt').textContent = todayCount + (todayCount === 1 ? ' cargado hoy' : ' cargados hoy');
+      recentItems.unshift({ num, prioridad, hora });
+      if (recentItems.length > 10) recentItems.pop();
+      renderRecent();
+      showToast('✓ ' + num + ' guardado', 'success');
+      resetForm();
+    } catch(e) {
+      showToast('Error al guardar. Revisá la conexión.', 'error');
+      btn.disabled = false;
+      btn.textContent = 'Guardar expediente →';
+    }
+  }
+
+  function renderRecent() {
+    const list = document.getElementById('recentList');
+    const bc = { normal: 'badge-normal', urgente: 'badge-urgente', 'muy urgente': 'badge-muy' };
+    list.innerHTML = recentItems.map(it => `
+      <div class="recent-item">
+        <div>
+          <div class="recent-num">${it.num}</div>
+          <div class="recent-meta">${it.hora}</div>
+        </div>
+        <span class="badge ${bc[it.prioridad]}">${it.prioridad}</span>
+      </div>
+    `).join('');
+  }
+
+  function resetForm() {
+    document.getElementById('numInput').value = '';
+    prioridad = '';
+    ['normal','urgente','muy'].forEach(k => document.getElementById('btn-' + k).className = 'p-btn');
+    const btn = document.getElementById('saveBtn');
+    btn.disabled = true;
+    btn.textContent = 'Guardar expediente →';
+  }
+
+  function showToast(msg, type) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = 'toast ' + type;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 3000);
+  }
+</script>
+</body>
+</html>
